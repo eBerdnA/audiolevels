@@ -1,0 +1,49 @@
+name: Mirror main and tags to Gogs
+
+on:
+  push:
+    branches: [main]
+    tags: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-gogs-main
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main for manual runs
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Manual runs must be started from main."
+          exit 1
+      - name: Check out latest main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Push main and tags to Gogs
+        env:
+          GOGS_REPOSITORY_URL: ${{ secrets.GOGS_REPOSITORY_URL }}
+          GOGS_SSH_PRIVATE_KEY: ${{ secrets.GOGS_SSH_PRIVATE_KEY }}
+          GOGS_KNOWN_HOSTS: ${{ secrets.GOGS_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          if [ -z "$GOGS_REPOSITORY_URL" ] || [ -z "$GOGS_SSH_PRIVATE_KEY" ] || [ -z "$GOGS_KNOWN_HOSTS" ]; then
+            echo "::error::GOGS_REPOSITORY_URL, GOGS_SSH_PRIVATE_KEY, and GOGS_KNOWN_HOSTS must be configured."
+            exit 1
+          fi
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir "$ssh_dir"' EXIT
+          chmod 700 "$ssh_dir"
+          printf '%s\n' "$GOGS_SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$GOGS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/key" "$ssh_dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i \"$ssh_dir/key\" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=\"$ssh_dir/known_hosts\""
+          git push --force "$GOGS_REPOSITORY_URL" HEAD:refs/heads/main 'refs/tags/*:refs/tags/*'
