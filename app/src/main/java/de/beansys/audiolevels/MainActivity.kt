@@ -304,7 +304,11 @@ class MainActivity : AppCompatActivity() {
     private fun showApplyConfirmation(preset: VolumePreset) {
         AlertDialog.Builder(this)
             .setTitle("Apply Preset")
-            .setMessage("Apply '${preset.name}' to system volumes?")
+            .setMessage(
+                "Apply '${preset.name}' to system volumes?\n\n" +
+                    "On some devices, Ring, Notification, and System volumes are linked. " +
+                    "Ring takes priority when applying a preset."
+            )
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Apply") { _, _ ->
                 applyPreset(preset)
@@ -315,11 +319,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyPreset(preset: VolumePreset) {
         setStreamVolume(AudioManager.STREAM_MUSIC, preset.music)
-        setStreamVolume(AudioManager.STREAM_RING, preset.ring)
         setStreamVolume(AudioManager.STREAM_NOTIFICATION, preset.notification)
         setStreamVolume(AudioManager.STREAM_ALARM, preset.alarm)
         setStreamVolume(AudioManager.STREAM_SYSTEM, preset.system)
         setStreamVolume(AudioManager.STREAM_VOICE_CALL, preset.voiceCall)
+        setStreamVolume(AudioManager.STREAM_RING, preset.ring)
         refreshAllVolumes()
     }
 
@@ -351,6 +355,12 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(nameLabel)
         container.addView(nameInput)
+
+        container.addView(TextView(this).apply {
+            text = "On some devices, Ring, Notification, and System volumes are linked. " +
+                "Ring takes priority when applying a preset."
+            setPadding(0, 10.dp(), 0, 0)
+        })
 
         val streamInputs = linkedMapOf<Int, EditText>()
 
