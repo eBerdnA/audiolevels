@@ -14,6 +14,11 @@ on:
         description: Prerelease
         type: boolean
         required: true
+      draft:
+        description: Draft (no tag is created until the release is published)
+        type: boolean
+        required: false
+        default: false
       releaseName:
         description: Release name
         type: string
@@ -76,6 +81,6 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.tagName }}
           prerelease: ${{ github.event.inputs.prerelease }}
-          draft: true
+          draft: ${{ inputs.draft }}
           files: artifacts/release-apk/${{ github.event.inputs.artifactName }}
           name: ${{ github.event.inputs.releaseName }}
